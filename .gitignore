@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+/build/
+/dist/
+
+# Virtual environment
+.venv/
+
+# Secrets
+.env
+
+# Data: ignore everything except the .gitkeep files.
+# The leading slash keeps this from matching src/epl/data/.
+/data/**
+!/data/**/
+!/data/**/.gitkeep
+
+CLAUDE.md
