@@ -11,6 +11,12 @@ Every team gets its own attack and defense column; none is dropped. The
 L2 penalty (alpha) pulls every coefficient toward 0, which makes the fit
 unique and makes 0 mean "about league average". A team with no training
 data is therefore given 0 for both ratings.
+
+The home column holds is_home * HOME_SCALE rather than is_home. The fitted
+coefficient is then 1/HOME_SCALE of the real home effect, so the penalty on
+the home effect is HOME_SCALE**2 times weaker: home advantage is effectively
+unpenalised, while team ratings are still shrunk. `home_` stores the real
+effect (coefficient * HOME_SCALE), so outputs don't depend on the scale.
 """
 
 import logging
@@ -29,6 +35,11 @@ from epl.model.training_data import (
 
 logger = logging.getLogger(__name__)
 
+HOME_SCALE = 10.0
+# The scaled home column makes lbfgs slower to converge at small alpha;
+# sklearn's default of 100 iterations is not enough.
+MAX_ITER = 1000
+
 
 @dataclass(frozen=True)
 class FitSettings:
@@ -45,7 +56,7 @@ class FitSettings:
 
 def design_matrix(rows: pd.DataFrame, teams: list[str]) -> pd.DataFrame:
     """One row per team row: attack_<team> = 1 for the attacking team,
-    defense_<team> = 1 for the defending team, and is_home."""
+    defense_<team> = 1 for the defending team, and is_home * HOME_SCALE."""
     attack = pd.DataFrame(
         (rows["team"].to_numpy()[:, None] == np.array(teams)).astype(float),
         columns=[f"attack_{t}" for t in teams],
@@ -54,7 +65,7 @@ def design_matrix(rows: pd.DataFrame, teams: list[str]) -> pd.DataFrame:
         (rows["opponent"].to_numpy()[:, None] == np.array(teams)).astype(float),
         columns=[f"defense_{t}" for t in teams],
     )
-    is_home = pd.DataFrame({"is_home": rows["is_home"].to_numpy(dtype=float)})
+    is_home = pd.DataFrame({"is_home": rows["is_home"].to_numpy(dtype=float) * HOME_SCALE})
     return pd.concat([attack, defense, is_home], axis=1)
 
 
@@ -87,7 +98,7 @@ class PoissonGoalsModel:
         teams = sorted(set(rows["team"]))
         X = design_matrix(rows, teams)
 
-        regressor = PoissonRegressor(alpha=alpha)
+        regressor = PoissonRegressor(alpha=alpha, max_iter=MAX_ITER)
         regressor.fit(X, rows["goals"], sample_weight=weights)
 
         coefs = dict(zip(X.columns, regressor.coef_))
@@ -96,7 +107,8 @@ class PoissonGoalsModel:
         self.intercept_ = float(regressor.intercept_)
         self.attack_ = {t: float(coefs[f"attack_{t}"]) for t in teams}
         self.defense_ = {t: float(coefs[f"defense_{t}"]) for t in teams}
-        self.home_ = float(coefs["is_home"])
+        # Undo the column scaling: real log home effect.
+        self.home_ = float(coefs["is_home"]) * HOME_SCALE
         self.settings_ = FitSettings(
             cutoff_date=cutoff_date,
             half_life_days=half_life_days,
@@ -144,13 +156,16 @@ class PoissonGoalsModel:
     def ratings(self) -> pd.DataFrame:
         """Each training team's attack and defense as multipliers on expected goals.
 
-        attack > 1: scores more than average. defense > 1: concedes more than
-        average (so lower is better). Sorted by attack, highest first.
+        attack = exp(attack coef): above 1 scores more than average.
+        defense = exp(-defense coef): above 1 concedes fewer goals than
+        average, so higher is better for both. Example: defense 1.25 means
+        opponents score 1 / 1.25 = 0.8 times their usual goals.
+        Sorted by attack, highest first.
         """
         self._check_fitted()
         table = pd.DataFrame({
             "team": self.teams_,
             "attack": [np.exp(self.attack_[t]) for t in self.teams_],
-            "defense": [np.exp(self.defense_[t]) for t in self.teams_],
+            "defense": [np.exp(-self.defense_[t]) for t in self.teams_],
         })
         return table.sort_values("attack", ascending=False, ignore_index=True)
