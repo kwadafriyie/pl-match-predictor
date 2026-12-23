@@ -12,6 +12,8 @@ dependencies = [
     "pandas",
     "pyarrow",
     "requests",
+    "scikit-learn",
+    "scipy",
 ]
 
 [project.optional-dependencies]
