@@ -1,6 +1,6 @@
 # Progress
 
-Last updated 2026-12-22.
+Last updated 2026-12-24.
 
 ## Finished
 
@@ -10,13 +10,16 @@ Last updated 2026-12-22.
   - Real run on 2026-12-21: 3,950 matches from 11 seasons, no bad values. All values matched the raw CSVs in a one-off check.
 - **Poisson goals model** (commit `4e53b29`): `epl.model` builds two rows per match, picks the training window, weights by time decay, fits attack/defense/home ratings, and turns expected goals into match probabilities.
   - Data refreshed 2026-12-22: 3,960 matches, last match 2026-12-21, GW17 fixtures saved.
-- **Model fixes and tuning backtest** (not yet committed):
+- **Model fixes and tuning backtest** (commit `7b9a39b`):
   - Home advantage is no longer shrunk by the L2 penalty; `ratings()` reports defense so higher = better.
   - `epl.evaluate.metrics` (RPS, log loss, Brier, odds to probabilities), `epl.evaluate.backtest` (weekly walk-forward), `epl.evaluate.tune` (grid search).
   - `PoissonRegressor` now runs up to `MAX_ITER = 1000` iterations; tuning stops with an error if any fit fails to converge.
   - `python -m epl.evaluate.tune` (run 2026-12-22, 48 combinations, all converged) wrote `reports/tuning_2425.csv`. Top by RPS on 2024-25: half-life 180 with alpha 0.00003 (0.200569), 0.0001 (+0.000010) and 0 (+0.000019). Earlier comparison at half-life 120 / alpha 0.0003: bet365 0.1972, average closing 0.1961, naive base rates 0.2356.
-  - **Final settings not chosen yet.**
-- 198 tests, all passing. They use no network and no real data files.
+- **Weekly predict command** (not yet committed): `python -m epl.jobs.predict --expect-gameweek N` refreshes the data, fits the model, predicts the next gameweek and saves a timestamped CSV.
+  - `epl.config` holds the final settings, `epl.data.fpl` cleans the FPL fixtures, `epl.storage` decides where files go.
+  - Real run 2026-12-24 20:03 UTC: 10 GW17 fixtures, saved to `predictions/2627/gw17/predictions_20261224T200323Z.csv`. Trained on 1,300 matches, last result 2026-12-21.
+  - 2024-25 with the final settings, RPS / log loss over all 380 matches: model 0.2006 / 0.9775, naive 0.2356 / 1.0822, bet365 0.1972 / 0.9708, average closing 0.1961 / 0.9667. From week 5 (350 matches): 0.2039 / 0.9873, 0.2349 / 1.0812, 0.2006 / 0.9814, 0.1991 / 0.9767.
+- 242 tests, all passing. They use no network and no real data files.
 
 ## Decisions
 
@@ -53,19 +56,31 @@ Model and evaluation:
 - **Grid: half-life {60, 90, 120, 180, 240, 365} days x alpha {0, 0.00003, 0.0001, 0.0003, 0.001, 0.003, 0.01, 0.03}.**
 - **`max_iter` is 1000, not sklearn's 100.** The scaled home column slows lbfgs at small alpha. A test on a made-up league of real size (1,300 matches, with promotion and relegation) fails at 100 iterations and passes at 1000.
 
+Predictions:
+
+- **Final settings: half-life 180 days, alpha 0.0003** (`src/epl/config.py`). The top settings tie within noise; a nonzero alpha gives unique ratings and a little shrinkage.
+- **Results join to fixtures on (season, home_team, away_team), never on kickoff time.** The football-data time zone isn't needed for this.
+- **Cutoff is the UTC date of the gameweek's first kickoff.** Matches on that date are not trained on.
+- **The command refuses to run once a fixture has kicked off.** `--force` overrides this and is recorded as `forced=true`; the column is always present.
+- **`--expect-gameweek N` stops the run if FPL's next gameweek isn't N**, so a run after the deadline can't silently predict the following gameweek.
+- **A failed download, failed cleaning or a fit that doesn't converge stops the run.** Results more than 10 days older than the cutoff only cause a warning.
+- **`predictions/` is tracked in git**, and existing files are never overwritten. Push before kickoff: local commit dates can be edited, so the push is the stronger evidence.
+- **`EPL_STORAGE_ROOT` sets where predictions are saved** (default `predictions/`).
+
 ## Unfinished or unverified
 
-- **The football-data kickoff time zone is unverified.** Check it against FPL's UTC times before joining the two sources.
+- **The football-data kickoff time zone is unverified.** Not needed for the join, but check it before using those times for anything else.
 - **`download.py` skips a past season even if its file is incomplete.** Fix later by re-downloading any season with fewer than 380 matches. Until then, the cleaning step stops with an error.
 - **A club new to the data must be added to `teams.py` by hand**, which may be needed each August.
 - **Bad-value handling has only been tested with made-up data**, because the real files have no bad values.
 - **Download failures have only been tested with mocks**, and the August season rollover hasn't been seen live.
-- **The weekly job isn't built.** It must run before each FPL deadline, because `is_next` moves at the deadline.
+- **The predict command isn't scheduled yet.** It must run before each FPL deadline, because `is_next` moves at the deadline.
 - **Bet365's margin rises from about 3% to 5.5% in 2019-20.** Normalise the implied probabilities before using them as a benchmark.
 - **`CLAUDE.md` is in `.gitignore`,** so it isn't in the repo.
 - **The top alphas (0 to 0.0003 at half-life 180) are within 0.00003 RPS of each other,** which is too small to separate on one season.
 - **At alpha 0 the ratings' overall level is not pinned down** (no dropped dummy, no penalty), so "league average" for an unknown team is arbitrary. Predictions for known teams are unaffected.
 - **At small alpha, a team with few matches gets an extreme rating.** At cutoff 2026-12-26, Hull (16 matches, all 2026-27) rank 2nd for defense.
+- **Hull v Liverpool in GW17 shows this:** at the final settings Hull still rank 2nd of the current 20 for defense (1.54), and the model makes them favourites (43% / 28% / 29%).
 - **Ratings are centred over every team in the window, including relegated ones,** so the current 20 average about 1.12 for defense, not 1.
 - **The model under-predicts draws:** mean p_draw 0.218 vs an actual 0.245 in 2024-25 (bookmakers about 0.23).
 - **Ipswich (2024-25) and any club with no data in the window are treated as average** until they've played; a promoted team is probably weaker than average.
@@ -73,4 +88,4 @@ Model and evaluation:
 
 ## Next step
 
-Choose the final half-life and alpha from `reports/tuning_2425.csv`. Then clean the FPL fixtures file: use `canonical_team_name` for team names, and settle the kickoff time zone before joining it to the results.
+Commit and push the GW17 predictions before 11:00 UTC on 2026-12-26. After the gameweek, score them against the results (join on season, home_team, away_team).

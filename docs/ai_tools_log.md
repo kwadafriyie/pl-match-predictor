@@ -6,6 +6,18 @@ to check or correct them.
 **Setup:** Claude (chat) for planning and scoping; Claude Code (terminal)
 for implementation. Project context and rules live in CLAUDE.md.
 
+## Lessons so far
+
+- Make the AI inspect real data before deciding anything; its
+  guesses about data formats were plausible but sometimes wrong.
+- Plan-then-approve prompts catch mistakes before any code exists.
+- Keep judgment calls (names, benchmarks, validation rules) with me,
+  and let the AI handle the plumbing.
+- A test only counts if it can fail. Ask for proof that it fails
+  without the fix (the convergence test).
+- Don't chase tiny metric differences. One season of 380 matches
+  can't separate settings that differ by 0.00003 RPS.
+
 ---
 
 ### 2026-12-15 · Environment setup
@@ -60,3 +72,52 @@ for implementation. Project context and rules live in CLAUDE.md.
   reason is edge cases (mid-gameweek runs, postponements). Chose the
   relaxed rule: it only matters before gameweek 1 is complete; after
   that all 20 teams have played.
+
+### 2026-12-22 · Model, probabilities, training window
+
+- **Plan change (deliberate):** Because of the Boxing Day deadline,
+  Claude Code drafted the model code and I reviewed it line by line
+  using its plain-language explanation of each function, instead of
+  writing it myself. Updated CLAUDE.md to match.
+- **My call:** Training window = 3 completed seasons + the current
+  season so far. I first wanted to exclude 2026-27 since it's
+  ongoing, but the promoted teams (Coventry, Hull, Ipswich) only
+  exist in this season's data, and it best reflects current squads.
+- **Helped:** Flagged before running that sklearn's alpha scaling
+  would make alpha=1.0 flatten the ratings, and it did (±3%).
+  Checked its hand-written formula against sklearn's predict in a test.
+- **Caught in review:** Reviewing the output in a separate Claude
+  chat session caught that the L2 penalty was also shrinking home
+  advantage (×1.056, likely understated). Claude Code hadn't flagged
+  it. Fix: scale the is_home column so the penalty barely touches it.
+- **Verified:** Claude changed a test it had written. I checked the
+  reason: its made-up data was additive but the model is
+  multiplicative, so the test was wrong, not the model. Accepted.
+- **Decisions:** Unknown or promoted teams default to league average
+  for now (only matters in August); v2 idea: use the average rating
+  of past promoted teams instead. Kept the name "defense" but flipped
+  it so higher = better, for readability.
+
+### 2026-12-22 · Metrics, backtest, tuning
+
+- **Asked for:** RPS / log loss / Brier, weekly walk-forward backtest,
+  grid search on 2024-25 with a guard that refuses the test seasons.
+- **Helped:** Caught its own wrong RPS examples before writing tests.
+  Added a "tampering" leakage test: changing future results must not
+  change past predictions. Noticed fits weren't converging and left
+  the model change for me to approve instead of making it.
+- **Test quality:** Its first convergence test would have passed even
+  with the bug (the fake data was too easy). It redesigned the data to
+  include relegation, like the real league, and added a test proving
+  the old setting fails, so the test can actually catch a regression.
+- **Verified:** The home-advantage fix worked: ×1.056 → ×1.212.
+- **Caught in review:** Best alpha was on the edge of the grid, so I
+  extended it. Top settings then differed by only 0.00003 RPS, which
+  is noise, not a real difference.
+- **Results (validation, 2024-25):** Model RPS 0.201 vs. naive 0.236,
+  Bet365 0.197, closing odds 0.196. Clearly learns real signal; about
+  0.004 behind the bookmakers. Underpredicts draws (21.8% vs. 24.5%
+  actual), as expected from the independence assumption → Dixon-Coles
+  in v2.
+- **Open:** Hull rate 2nd-best defense from only 16 matches, a
+  small-sample effect at low alpha. Factor into the final settings.
