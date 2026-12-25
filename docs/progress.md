@@ -19,7 +19,7 @@ Last updated 2026-12-25.
   - `epl.config` holds the final settings, `epl.data.fpl` cleans the FPL fixtures, `epl.storage` decides where files go.
   - Real run 2026-12-24 20:03 UTC: 10 GW17 fixtures, saved to `predictions/2627/gw17/predictions_20261224T200323Z.csv`. Trained on 1,300 matches, last result 2026-12-21.
   - 2024-25 with the final settings, RPS / log loss over all 380 matches: model 0.2006 / 0.9775, naive 0.2356 / 1.0822, bet365 0.1972 / 0.9708, average closing 0.1961 / 0.9667. From week 5 (350 matches): 0.2039 / 0.9873, 0.2349 / 1.0812, 0.2006 / 0.9814, 0.1991 / 0.9767.
-- **Final test evaluation** (not yet committed): `python -m epl.evaluate.final_test`, run once on 2026-12-25 with the locked settings. Wrote `reports/test_predictions.csv` and `reports/test_results.csv`. No matches skipped; every fit converged.
+- **Final test evaluation** (commit `14d8d71`): `python -m epl.evaluate.final_test`, run once on 2026-12-25 with the locked settings. Wrote `reports/test_predictions.csv` and `reports/test_results.csv`. No matches skipped; every fit converged.
 
   | RPS / log loss | 2025-26 (380) | 2026-27 to 21 Dec (160) | Combined (540) |
   |---|---|---|---|
@@ -30,7 +30,10 @@ Last updated 2026-12-25.
 
   - The model clearly beats naive (combined RPS gap 0.0178, standard error 0.0053). It trails the bookmakers by 0.003 to 0.004 combined, about one standard error, so these matches can't separate them. Its slightly lower RPS than the bookmakers in 2026-27 is well within noise.
   - Mean p_draw vs actual draw rate: 0.237 vs 0.274 (2025-26), 0.239 vs 0.294 (2026-27).
-- 254 tests, all passing. They use no network and no real data files.
+- **Readable predictions** (not yet committed): `python -m epl.jobs.render <predictions CSV>` writes a Markdown copy next to the CSV and replaces `predictions/latest.md`. `epl.jobs.predict` now does this after saving the CSV and prints the page.
+  - Rendered the GW17 CSV on 2026-12-25; the CSV itself is unchanged.
+  - A footnote under the table explains why the likeliest score and the bolded outcome can differ.
+- 274 tests, all passing. They use no network and no real data files.
 
 ## Decisions
 
@@ -80,6 +83,10 @@ Predictions:
 - **`--expect-gameweek N` stops the run if FPL's next gameweek isn't N**, so a run after the deadline can't silently predict the following gameweek.
 - **A failed download, failed cleaning or a fit that doesn't converge stops the run.** Results more than 10 days older than the cutoff only cause a warning.
 - **`predictions/` is tracked in git**, and existing files are never overwritten. Push before kickoff: local commit dates can be edited, so the push is the stronger evidence.
+- **The CSV is the official record; the Markdown is only a view of it.** `predict` saves the CSV first, so a rendering failure can't lose it.
+- **`latest.md` shows the last file rendered,** so rendering an old CSV by hand puts that gameweek there.
+- **Kickoffs are shown in UK time; percentages are rounded separately,** so a row can add up to 99% or 101%. The bold outcome is chosen before rounding.
+- **`tzdata` is a direct dependency**, because Windows has no time zone data of its own.
 - **`EPL_STORAGE_ROOT` sets where predictions are saved** (default `predictions/`).
 
 ## Unfinished or unverified

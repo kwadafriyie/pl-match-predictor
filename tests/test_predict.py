@@ -11,6 +11,7 @@ from epl.config import ALPHA, HALF_LIFE_DAYS
 from epl.data.download import DownloadError
 from epl.jobs import predict
 from epl.jobs.predict import PredictError
+from epl.jobs.render import render_markdown
 from epl.storage import LocalStorage
 
 BEFORE = datetime(2026, 12, 24, 19, 0, tzinfo=timezone.utc)
@@ -53,7 +54,8 @@ def job(monkeypatch, tmp_path):
             return predict.main(list(argv), clock=lambda: now)
 
         def files(self):
-            return self.storage.list()
+            """The prediction CSVs written."""
+            return [p for p in self.storage.list() if p.endswith(".csv")]
 
         def saved(self):
             (path,) = self.files()
@@ -92,8 +94,30 @@ def test_writes_one_file_with_a_row_per_fixture(job, capsys):
     assert first["n_training_matches"] == 12
     assert first["last_result_date"] == "2026-12-21"
     captured = capsys.readouterr()
-    assert [line[:2] for line in captured.out.splitlines()] == ["1.", "2.", "3.", "4.", "5."]
+    steps = captured.out.split("\n\n")[0].splitlines()
+    assert [line[:2] for line in steps] == ["1.", "2.", "3.", "4.", "5.", "6."]
     assert captured.err == ""
+
+
+def test_writes_and_prints_the_markdown(job, capsys):
+    assert job.run() == 0
+    copy = job.storage.read_bytes("2627/gw17/predictions_20261224T190000Z.md")
+    assert job.storage.read_bytes("latest.md") == copy
+    assert len(job.storage.list()) == 3
+    assert "| Sat 26 Dec 12:30 | Tottenham v Arsenal |" in copy.decode("utf-8")
+    assert capsys.readouterr().out.endswith("\n\n" + copy.decode("utf-8"))
+    # Rendering the saved CSV later gives the same page.
+    assert render_markdown(job.saved()).encode("utf-8") == copy
+
+
+def test_csv_is_kept_if_rendering_fails(job, capsys, monkeypatch):
+    def fail(*args):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(predict, "save_markdown", fail)
+    assert job.run() == 1
+    assert capsys.readouterr().err == "ERROR: disk full\n"
+    assert len(job.files()) == 1
 
 
 def test_file_has_unix_newlines_and_lowercase_forced(job):

@@ -121,3 +121,10 @@ for implementation. Project context and rules live in CLAUDE.md.
   in v2.
 - **Open:** Hull rate 2nd-best defense from only 16 matches, a
   small-sample effect at low alpha. Factor into the final settings.
+
+### 2026-12-25 · Readable predictions
+
+- **Limitation:** Claude treated a partial reply ("item 2") as approval
+  for the whole plan and built it without an explicit OK. The output was
+  fine this time. From now on I reply with a clear "OK, go ahead" or
+  "change X, then go ahead".

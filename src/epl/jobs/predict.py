@@ -1,7 +1,8 @@
 """Predict the next gameweek and save the predictions to a timestamped file.
 
 Refreshes the data, fits the model on matches before the gameweek's first
-kickoff date, and predicts every fixture. FPL moves "next gameweek" on at its
+kickoff date, and predicts every fixture. The CSV is saved first, then a
+readable Markdown copy and latest.md (see epl.jobs.render). FPL moves "next gameweek" on at its
 deadline, before the first kickoff, so run this before the deadline and use
 --expect-gameweek to be sure of the gameweek.
 
@@ -35,6 +36,7 @@ from epl.data.football_data import (
     write_matches,
 )
 from epl.data.fpl import load_fixtures
+from epl.jobs.render import save_markdown
 from epl.model.poisson import PoissonGoalsModel
 from epl.model.probabilities import match_probabilities
 from epl.storage import default_storage
@@ -190,6 +192,10 @@ def run(expected_gameweek: int | None, force: bool, clock: Callable[[], datetime
         raise PredictError(f"{path} already exists; not overwriting it")
     data = predictions.to_csv(index=False, lineterminator="\n").encode("utf-8")
     print(f"5. Saved {storage.write_bytes(path, data)}")
+
+    markdown, locations = save_markdown(predictions, Path(path).name)
+    print(f"6. Rendered {' and '.join(locations)}\n")
+    print(markdown, end="")
 
 
 def main(argv: list[str] | None = None, clock: Callable[[], datetime] = utc_now) -> int:
