@@ -17,6 +17,11 @@ for implementation. Project context and rules live in CLAUDE.md.
   without the fix (the convergence test).
 - Don't chase tiny metric differences. One season of 380 matches
   can't separate settings that differ by 0.00003 RPS.
+- Lock settings before looking at results. Changing the model after
+  seeing its predictions turns the test into a guess-check.
+- The AI can be wrong about workflow, not just code. Claude Code
+  corrected the chat session's advice twice (deadline timing, push
+  vs. local commit).
 
 ---
 
@@ -122,8 +127,33 @@ for implementation. Project context and rules live in CLAUDE.md.
 - **Open:** Hull rate 2nd-best defense from only 16 matches, a
   small-sample effect at low alpha. Factor into the final settings.
 
-### 2026-12-25 · Readable predictions
+### 2026-12-24 · Settings, predict command, final test, readable view
 
+- **My call (settings):** Half-life 180, alpha 0.0003. Top alphas were
+  tied within noise, so I picked a small nonzero alpha: it gives unique
+  ratings and some skepticism for teams with few matches (Hull's 16).
+  Resolves the "Open" item from 12-22.
+- **Caught by Claude Code:** Two corrections to advice from the chat
+  session: (1) the real deadline is FPL's 11:00 UTC flip, not first
+  kickoff, or the command would silently predict GW18; (2) a local
+  commit can be backdated, so push to GitHub as proof. Added an
+  --expect-gameweek flag so a wrong gameweek stops the run.
+- **Live:** GW17 (Boxing Day) predictions committed and pushed on
+  12-24, before the deadline.
+- **Kept honest:** Hull were favourites over Liverpool, driven by a
+  small-sample defense rating. I didn't change the settings after
+  seeing it; changing them would have biased the test.
+- **Final test (run once, settings locked):** 540 held-out matches
+  (2025-26 + 2026-27 so far). Model RPS 0.2087 vs. naive 0.2266,
+  Bet365 0.2060, closing odds 0.2049. Clearly beats naive (more than 3
+  standard errors); within about 0.004 of the bookmakers, too close to
+  call. Draws still under-predicted (about 24% vs. 27-29% actual).
+- **Helped:** Claude added a fixed end date so reruns give the same
+  numbers, and a guard so other settings can't overwrite the official
+  results. It also told me which claims the numbers do and don't
+  support (don't claim beating the bookmakers in 2026-27).
+- **Readable view:** Markdown page per run plus predictions/latest.md;
+  the official CSV stays unchanged.
 - **Limitation:** Claude treated a partial reply ("item 2") as approval
   for the whole plan and built it without an explicit OK. The output was
   fine this time. From now on I reply with a clear "OK, go ahead" or

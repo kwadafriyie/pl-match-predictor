@@ -21,18 +21,20 @@ Last updated 2026-12-25.
   - 2024-25 with the final settings, RPS / log loss over all 380 matches: model 0.2006 / 0.9775, naive 0.2356 / 1.0822, bet365 0.1972 / 0.9708, average closing 0.1961 / 0.9667. From week 5 (350 matches): 0.2039 / 0.9873, 0.2349 / 1.0812, 0.2006 / 0.9814, 0.1991 / 0.9767.
 - **Final test evaluation** (commit `14d8d71`): `python -m epl.evaluate.final_test`, run once on 2026-12-25 with the locked settings. Wrote `reports/test_predictions.csv` and `reports/test_results.csv`. No matches skipped; every fit converged.
 
-  | RPS / log loss | 2025-26 (380) | 2026-27 to 21 Dec (160) | Combined (540) |
-  |---|---|---|---|
-  | Model | 0.2102 / 1.0379 | 0.2053 / 1.0332 | 0.2087 / 1.0365 |
-  | Naive | 0.2278 / 1.0841 | 0.2235 / 1.0857 | 0.2266 / 1.0846 |
-  | Bet365 | 0.2057 / 1.0185 | 0.2067 / 1.0297 | 0.2060 / 1.0219 |
-  | Average closing | 0.2045 / 1.0118 | 0.2060 / 1.0306 | 0.2049 / 1.0174 |
-
+  | RPS / log loss  | 2025-26 (380)   | 2026-27 to 21 Dec (160) | Combined (540)  |
+  | --------------- | --------------- | ----------------------- | --------------- |
+  | Model           | 0.2102 / 1.0379 | 0.2053 / 1.0332         | 0.2087 / 1.0365 |
+  | Naive           | 0.2278 / 1.0841 | 0.2235 / 1.0857         | 0.2266 / 1.0846 |
+  | Bet365          | 0.2057 / 1.0185 | 0.2067 / 1.0297         | 0.2060 / 1.0219 |
+  | Average closing | 0.2045 / 1.0118 | 0.2060 / 1.0306         | 0.2049 / 1.0174 |
   - The model clearly beats naive (combined RPS gap 0.0178, standard error 0.0053). It trails the bookmakers by 0.003 to 0.004 combined, about one standard error, so these matches can't separate them. Its slightly lower RPS than the bookmakers in 2026-27 is well within noise.
   - Mean p_draw vs actual draw rate: 0.237 vs 0.274 (2025-26), 0.239 vs 0.294 (2026-27).
-- **Readable predictions** (not yet committed): `python -m epl.jobs.render <predictions CSV>` writes a Markdown copy next to the CSV and replaces `predictions/latest.md`. `epl.jobs.predict` now does this after saving the CSV and prints the page.
+
+- **Readable predictions** (commit `fe0b9a4`): `python -m epl.jobs.render <predictions CSV>` writes a Markdown copy next to the CSV and replaces `predictions/latest.md`. `epl.jobs.predict` now does this after saving the CSV and prints the page.
   - Rendered the GW17 CSV on 2026-12-25; the CSV itself is unchanged.
   - A footnote under the table explains why the likeliest score and the bolded outcome can differ.
+- **README** (not yet committed): results, how it works, quick start, commands, configuration, troubleshooting and roadmap.
+  - Checked on 2026-12-25: the result tables match `reports/test_results.csv`, the flags match `--help`, and the Windows quick start works in a fresh copy (install, predict, tests). The macOS/Linux steps haven't been tried.
 - 274 tests, all passing. They use no network and no real data files.
 
 ## Decisions
@@ -108,6 +110,15 @@ Predictions:
 - **Ipswich (2024-25) and any club with no data in the window are treated as average** until they've played; a promoted team is probably weaker than average.
 - **Leakage is tested on synthetic data only** (train_last_date < match_date, and changing later results leaves earlier predictions unchanged).
 
+- **The README's GW17 table and result tables are typed in,** so they don't update by themselves; `predictions/latest.md` does.
+
 ## Next step
 
-Commit the final test evaluation. After GW17, score the saved predictions against the results (join on season, home_team, away_team).
+1. After GW17 finishes (27 Dec), score the saved predictions against
+   the results (join on season, home_team, away_team) and add an
+   Actual column to the GW17 view.
+2. Azure: Student Pack benefits expected around 27 Dec. Deploy the
+   predict job and a simple page on Azure Container Apps. If it isn't
+   working by end of 28 Dec, fall back to GitHub Actions (schedule) +
+   GitHub Pages (page).
+3. Schedule the predict command to run before each FPL deadline.
