@@ -1,11 +1,13 @@
 # Progress
 
+Dates are UTC.
+
 Last updated 2026-12-25.
 
 ## Finished
 
 - **Project skeleton** (commit `4f2b883`): `epl` package in a src layout, `.venv` on Python 3.13, smoke test.
-- **Data download** (commit `e8cc608`): `python -m epl.data.download` saves the season CSVs and the next FPL gameweek to `data/raw/`. Last real run 2026-12-17: 11 seasons and GW16.
+- **Data download** (commit `e8cc608`): `python -m epl.data.download` saves the season CSVs and the next FPL gameweek to `data/raw/`. Last real run 2026-12-24 (as part of `epl.jobs.predict`): 11 seasons and GW17.
 - **Results cleaning** (commit `dcd2618`): `python -m epl.data.football_data` combines the season CSVs into `data/processed/matches.parquet`, using the team names in `src/epl/data/teams.py`.
   - Real run on 2026-12-21: 3,950 matches from 11 seasons, no bad values. All values matched the raw CSVs in a one-off check.
 - **Poisson goals model** (commit `4e53b29`): `epl.model` builds two rows per match, picks the training window, weights by time decay, fits attack/defense/home ratings, and turns expected goals into match probabilities.
@@ -33,7 +35,7 @@ Last updated 2026-12-25.
 - **Readable predictions** (commit `fe0b9a4`): `python -m epl.jobs.render <predictions CSV>` writes a Markdown copy next to the CSV and replaces `predictions/latest.md`. `epl.jobs.predict` now does this after saving the CSV and prints the page.
   - Rendered the GW17 CSV on 2026-12-25; the CSV itself is unchanged.
   - A footnote under the table explains why the likeliest score and the bolded outcome can differ.
-- **README** (not yet committed): results, how it works, quick start, commands, configuration, troubleshooting and roadmap.
+- **README** (commit `1f7b494`): results, how it works, quick start, commands, configuration, troubleshooting and roadmap.
   - Checked on 2026-12-25: the result tables match `reports/test_results.csv`, the flags match `--help`, and the Windows quick start works in a fresh copy (install, predict, tests). The macOS/Linux steps haven't been tried.
 - 274 tests, all passing. They use no network and no real data files.
 
